@@ -40,6 +40,8 @@ ControlSim.runGame({
     const V = clamp(Kp1 * (ref - z[2]), Vmax);
     return [z[1], c * Math.sin(z[2]), z[3], (K * V - z[3]) / tau];
   },
+  // linear model G(s): sin(angle) = angle, servo voltage not saturated
+  linear: { plant: (z, ref) => [z[1], c * z[2], z[3], (K * Kp1 * (ref - z[2]) - z[3]) / tau] },
   error: (z, a, g) => g.r[a] - z[0],
   combine: (uc, hum, mode) => clamp(mode === 'controller' ? uc + 0.3 * hum : hum, thMax),
   humanMax: 0.3,
