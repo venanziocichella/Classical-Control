@@ -202,7 +202,13 @@ def home():
     notes = ('  <section class="ix-group">\n    <h2>Lecture Notes</h2>\n'
              '    <ul class="ix-list">\n      <li class="hm-card"><h3>ME3600 Lecture Notes</h3>'
              f'<p class="ix-lead">The full course notes ({NOTES_INFO}).</p>'
-             f'<a class="cs-btn cs-primary" href="{NOTES_URL}">Download the lecture notes</a></li>\n    </ul>\n  </section>')
+             f'<a class="cs-btn cs-primary" href="{NOTES_URL}">Download the lecture notes</a></li>\n'
+             '      <li class="hm-card"><h3>Derivations</h3>'
+             '<p class="ix-lead">Step-by-step algebra behind the starred equations of the notes.</p>'
+             '<a class="cs-btn" href="derivations.html">Open the derivations</a></li>\n'
+             '      <li class="hm-card"><h3>Figure scripts</h3>'
+             '<p class="ix-lead">The MATLAB code that draws every plot in the notes.</p>'
+             '<a class="cs-btn" href="figures.html">Open the figure scripts</a></li>\n    </ul>\n  </section>')
     def hw(n):
         pdf = lambda name: f'<li><a href="Homework/{name}.pdf">{name}.pdf</a></li>'
         sol = pdf(f'HW{n}_Solution') if n <= HW_SOLUTIONS else '<li class="hm-later">Solution posted after the due date</li>'
