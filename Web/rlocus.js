@@ -359,9 +359,27 @@
       draw();
       requestAnimationFrame(frame);
     }
+    // a link can preset the demo: ?L=<N(s)/D(s)>&Kmax=<largest K>&K=<gain>
+    // (the book's figures link here with their example's open loop)
+    // ('+' is kept as plus, so a link can be written as ?L=1/(s*(s+2)) without encoding)
+    let q = null;
+    try {
+      const m = new Map();
+      window.location.search.replace(/^\?/, '').split('&').forEach(kv => {
+        const i = kv.indexOf('='); if (i > 0) m.set(decodeURIComponent(kv.slice(0, i)), decodeURIComponent(kv.slice(i + 1)));
+      });
+      q = { get: k => (m.has(k) ? m.get(k) : null) };
+    } catch (e) { q = null; }
+    const qNum = name => { const v = q && parseFloat(q.get(name)); return v > 0 && Number.isFinite(v) ? v : null; };
     requestAnimationFrame(() => {
-      lInput.value = cfg.L || L_DEFAULT;
+      lInput.value = (q && q.get('L')) || cfg.L || L_DEFAULT;
       applyText();
+      if (!Lsys) { lInput.value = cfg.L || L_DEFAULT; applyText(); }
+      else {
+        const km = qNum('Kmax'), k0 = q && q.get('K') !== null ? parseFloat(q.get('K')) : NaN;
+        if (km) setKmax(km);
+        if (k0 >= 0) setK(Math.min(k0, Kmax));
+      }
       requestAnimationFrame(frame);
     });
 
