@@ -12,7 +12,6 @@ PAGES['dc-motor'] = dict(
     lead='The shaft follows a commanded angle that changes every 2 s.',
     matlab='DCM_Realtime_Demo.m',
     c0_rh='10', c0_rl='10', c0_bd='65.4*(0.0211*s+1)/(0.00844*s+1)',
-    noise_bd="{ max: 5, step: 0.1, unit: '°' }",   # measurement noise in deg
     u_bd='v [V]',                                    # plot of the armature voltage
     js=r"""
 // DC motor from Chapter 1 with L_a = 0 (ball-on-plate servo values).
@@ -114,7 +113,6 @@ PAGES['cold-storage'] = dict(
     lead='The AC cools the room to a temperature that changes every 6 s. It can only cool, so P ≥ 0.',
     matlab='CS_Realtime_Demo.m',
     c0_rh='2*(s+1)/s', c0_rl='2*(s+1)/s', c0_bd='2*(s+1)/s',
-    noise_bd="{ max: 2, step: 0.05, digits: 2, unit: ' °C' }",   # measurement noise in deg C
     u_bd='u = −P',
     js=r"""
 // Cold storage unit from Chapter 1. Input u = -P (minus the cooling power).
@@ -209,7 +207,6 @@ PAGES['mass-spring-damper'] = dict(
     lead='A force u moves the mass to a target position that changes every 4 s.',
     matlab='MSD_Realtime_Demo.m',
     c0_rh='100*(1 + 3/s)', c0_rl='800*(1 + 0/s)', c0_bd='760*(s+1)/(7.14*s+1)',
-    noise_bd="{ max: 0.05, step: 0.001, digits: 3, unit: ' m' }",   # measurement noise in m
     u_bd='u [N]',
     js=r"""
 // Mass-spring-damper (same values as MSD_Control_Design.m).
@@ -255,7 +252,6 @@ PAGES['pendulum'] = dict(
     matlab='PEN_Realtime_Demo.m',
     c0_rh='10*(s+2)*(s+3)/(s*(s/100+1))', c0_rl='10*(s+2)*(s+3)/(s*(s/100+1))',
     c0_bd='196*(0.268*s+1)/(0.0537*s+1)*(1.667*s+1)/(12.15*s+1)',
-    noise_bd="{ max: 5, step: 0.1, unit: '°' }",   # Example 8.15: measurement noise in deg
     u_bd='u',
     js=r"""
 // Damped pendulum from Chapter 1.
@@ -670,3 +666,60 @@ PAGES['bicycle'] = dict(
     matlab='BIKE_Realtime_Demo.m',
     c0_rh='9*(s+3)/(s+20)', c0_rl='9*(s+3)/(s+20)',
     js=BIKE_JS)
+
+# ---------------------------------------------------------------- Antenna azimuth drive
+PAGES['antenna'] = dict(
+    title='Antenna Azimuth Drive', h1='Antenna azimuth drive',
+    lead='A field-controlled DC motor turns an antenna to a commanded azimuth that changes every 10 s.',
+    matlab='ANT_Realtime_Demo.m',
+    c0_rh='1', c0_rl='0.5',
+    c0_bd='10*(2.1082*s+1)/(0.2108*s+1)*(7.6923*s+1)/(69.2308*s+1)',
+    u_bd='v_f [V]',
+    js=r"""
+// Antenna azimuth drive of Chapter 8 (lead-lag example): field-controlled DC motor.
+// The field winding (time constant tau_f) sets the motor torque, the antenna and
+// motor (time constant tau_m) turn at speed omega, and the output is the azimuth.
+const Km = 1, tauM = 1, tauF = 0.5;   // gain [rad/(V s)], mechanical and field time constants [s]
+const targets = [60, -30, 90, 0, -60, 30].map(a => a * Math.PI / 180);   // [rad]
+
+ControlSim.run({
+  C0: DEFAULT_C,
+  // tau_f f' + f = Km v_f, tau_m omega' + omega = f, theta' = omega; state x = [theta, omega, f]
+  plant: (x, u) => [x[1], (x[2] - x[1]) / tauM, (Km * u - x[2]) / tauF],
+  x0: [0, 0, 0],
+  y: x => x[0],
+  r: t => targets[Math.floor(t / 10) % targets.length],   // new command every 10 s
+  uLim: [-20, 20],                   // field voltage limits [V]
+  push: 3, pushTime: 0.5,            // wind gust as an equivalent field voltage [V], [s]
+  pushNames: ['Wind gust CW', 'Wind gust CCW'],
+  window: 20,
+  G: { num: [Km], den: [tauM * tauF, tauM + tauF, 1, 0],
+       text: 'G(s) = K/(s(τm s + 1)(τf s + 1)), K = 1 rad/(V s), τm = 1 s, τf = 0.5 s. Input: field voltage v_f (±20 V). Output: azimuth θ.' },
+  yLabel: 'azimuth [deg]', yScale: 180 / Math.PI,
+  sceneLabel: 'antenna seen from above',
+  bounds: [-1.5, 1.5, -1.3, 1.3],
+  drawScene(g, s) {
+    const c = s.colors, th = s.x[0];
+    g.circle(0, 0, 1.15, c.panel, c.metal, 2);
+    for (let a = 0; a < 360; a += 30) {
+      const q = a * Math.PI / 180;
+      g.line([[1.03 * Math.cos(q), 1.03 * Math.sin(q)], [1.15 * Math.cos(q), 1.15 * Math.sin(q)]], c.metal, 1.5);
+    }
+    g.line([[0, 0], [1.1 * Math.cos(s.r), 1.1 * Math.sin(s.r)]], c.ref, 3, [8, 6]);
+    const ca = Math.cos(th), sa = Math.sin(th), R = (px, py) => [px * ca - py * sa, px * sa + py * ca];
+    const dish = [];   // dish seen from above: a shallow arc facing the azimuth
+    for (let k = 0; k <= 16; k++) { const v = -0.75 + 1.5 * k / 16; dish.push(R(0.15 + 0.25 * v * v, v)); }
+    g.line([R(0, 0), R(0.9, 0)], c.fg, 2);   // feed arm
+    g.circle(...R(0.9, 0), 0.06, c.part);
+    g.line(dish, c.part, 7);
+    g.circle(0, 0, 0.15, c.fg);
+    if (s.d !== 0) {   // curved arrow: direction of the gust
+      const dir = Math.sign(s.d), pts = [];
+      for (let k = 0; k <= 15; k++) { const a = th + dir * (0.5 + 0.9 * k / 15); pts.push([0.75 * Math.cos(a), 0.75 * Math.sin(a)]); }
+      const a2 = th + dir * 1.5;
+      g.line(pts, c.alert, 5);
+      g.arrow(pts[14][0], pts[14][1], 0.75 * Math.cos(a2), 0.75 * Math.sin(a2), c.alert, 5);
+    }
+  }
+});
+""")

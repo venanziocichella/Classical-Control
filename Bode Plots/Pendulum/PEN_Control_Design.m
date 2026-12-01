@@ -6,7 +6,7 @@
 %
 % Specifications: K_p = 20 (steady state error to a step 1/21, about 4.8%), 
 % phase margin of at least 45 deg, and gain crossover frequency between 5 and 
-% 10 rad/s (faster than the pendulum, but without amplifying noise too much).
+% 10 rad/s (faster than the pendulum).
 
 clear all
 close all
