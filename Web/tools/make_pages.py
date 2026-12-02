@@ -56,8 +56,17 @@ FOLDER = {   # repo folder of each example
     'inverted-pendulum': 'Inverted Pendulum', 'mass-spring-damper': 'Mass Spring Damper',
     'pendulum': 'Pendulum', 'satellite': 'Satellite', 'two-mass': 'Two Mass System',
     'water-tank': 'Water Tank', 'ball-on-plate': 'Ball on Plate', 'highwire-artist': 'Highwire Artist',
-    'cart-pendulum': 'Inverted Pendulum on Cart', 'bicycle': 'Bicycle',
+    'cart-pendulum': 'Inverted Pendulum on Cart', 'bicycle': 'Bicycle', 'antenna': 'Antenna',
 }
+# Bode section order: the Chapter 8 examples in book order (lead, lag, two lead-lags),
+# then the extra PI example. Pages not listed here come after, in PAGES order.
+BODE_ORDER = ['dc-motor', 'mass-spring-damper', 'pendulum', 'antenna', 'cold-storage']
+
+
+def bode_pages():
+    items = [(n, p) for n, p in PAGES.items() if 'c0_bd' in p]
+    rank = lambda n: BODE_ORDER.index(n) if n in BODE_ORDER else len(BODE_ORDER)
+    return sorted(items, key=lambda np_: rank(np_[0]))
 
 
 def tags(files):
@@ -107,11 +116,12 @@ def index():
             f'      <li><a href="{folder}/{name}.html"><span class="ix-name">{html.escape(p["title"])}</span>'
             f'<span class="ix-lead">{html.escape(p["lead"])}</span></a></li>' for name, p in items)
     groups = [
-        ('routh-hurwitz', 'Routh Hurwitz', 'Same sims as the MATLAB Realtime demos: type C(s), watch the closed loop, read the closed-loop poles.', PAGES.items()),
+        ('routh-hurwitz', 'Routh Hurwitz', 'Same sims as the MATLAB Realtime demos: type C(s), watch the closed loop, read the closed-loop poles.',
+         PAGES.items()),
         ('root-locus', 'Root Locus', 'The root locus animation (type L(s), slide K), then the same sims with the Root Locus default controllers.',
          PAGES.items(), RL_PAGES.items()),
-        ('bode', 'Bode Plots', 'Bode designs: PI (cold storage), lead (DC motor), lag (mass-spring-damper) and lead-lag (pendulum) compensators.',
-         [(n, p) for n, p in PAGES.items() if 'c0_bd' in p]),
+        ('bode', 'Bode Plots', 'The Chapter 8 examples: lead (DC motor), lag (mass-spring-damper) and lead-lag (pendulum, antenna drive) compensators, plus a PI design (cold storage).',
+         bode_pages()),
         ('frequency-response', 'Frequency Response', 'Chapter 7 demos: what a linear system does to a sinusoid, and a song played through G(s).', FR_PAGES.items()),
         ('nyquist', 'Nyquist', 'Chapter 9: draw a curve or contour on the s-plane and see its image through L(s); encirclements of −1 and the Nyquist criterion.', NYQ_PAGES.items()),
     ]
@@ -193,6 +203,9 @@ def home():
     for folder, demo in HOME_CHAPTERS:
         d = REPO / folder
         subs = sorted(p for p in d.iterdir() if p.is_dir() and not p.name.startswith('.'))
+        if folder == 'Bode Plots':   # book order, as on the Bode demo index
+            order = [FOLDER[n] for n in BODE_ORDER]
+            subs.sort(key=lambda p: order.index(p.name) if p.name in order else len(order))
         top = files(d)
         first = [p for p in subs if p.name in FIRST.get(folder, [])]
         subs = [p for p in subs if p not in first]
