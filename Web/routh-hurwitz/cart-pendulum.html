@@ -38,6 +38,14 @@ ControlSim.runGame({
     const ydd = (r1 * a22 - a12 * r2) / det, thdd = (a11 * r2 - a12 * r1) / det;
     return [x[1], thdd, x[3], ydd];
   },
+  linear: {   // about theta = 0: cos = 1, sin = theta, theta'^2 term dropped
+    plant(x, u) {
+      const a11 = M + m, a12 = m * l, a22 = I + m * l * l;
+      const r1 = u - mu * x[3], r2 = m * g0 * l * x[0];
+      const det = a11 * a22 - a12 * a12;
+      return [x[1], (a11 * r2 - a12 * r1) / det, x[3], (r1 * a22 - a12 * r2) / det];
+    }
+  },
   error: z => -z[0],
   combine: (uc, hum, mode) => mode === 'controller' ? Math.max(-uCtrlMax, Math.min(uCtrlMax, uc)) + 0.3 * hum : hum,
   humanMax: uHumanMax,

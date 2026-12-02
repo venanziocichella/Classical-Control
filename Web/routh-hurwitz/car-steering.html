@@ -31,6 +31,8 @@ ControlSim.run({
   plant: (x, u) => [v * Math.cos(x[2]), v * Math.sin(x[2]), v / l * u],
   x0: [0, 0, 0],
   y: x => x[1] + l * Math.sin(x[2]),             // lateral position of the front [m]
+  // linearized about theta = 0: cos(theta) = 1, sin(theta) = theta
+  linear: { plant: (x, u) => [v, v * x[2], v / l * u], y: x => x[1] + l * x[2] },
   r: t => lanes[Math.floor(t / 8) % lanes.length],
   failed: x => Math.abs(x[1] - 2) > 4,
   failText: 'Off the road!',
