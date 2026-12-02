@@ -173,3 +173,28 @@ header.ix-head { max-width: 1000px; }
 .fr-card canvas.rl-plane { height: clamp(340px, 72vh, 760px); }
 .rl-kform { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 0.8fr); gap: 8px; align-items: center; }
 .rl-num { width: 100%; box-sizing: border-box; }
+
+/* Gang of Six demos: two controllers side by side (gos.js) */
+:root { --gs-a: #1d5fa8; --gs-b: #c0562a; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --gs-a: #6ea8ec; --gs-b: #f08a52; } }
+:root[data-theme="dark"] { --gs-a: #6ea8ec; --gs-b: #f08a52; }
+.gs-scenes { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; min-width: 0; }
+@media (max-width: 560px) { .gs-scenes { grid-template-columns: minmax(0, 1fr); } }
+.cs-scene.gs-scene { height: clamp(180px, 30vh, 300px); }
+.gs-msg { font-size: 0.9rem; top: auto; bottom: 6px; }
+.cs-plot.gs-dplot { height: clamp(90px, 12vh, 130px); border-top: 1px solid var(--line); }
+.gs-fwrap { display: grid; }
+.gs-fhead { padding: 8px 10px 0; }
+.gs-fhead .cs-select { max-width: 100%; min-width: 0; }
+.gs-fplot { display: block; width: 100%; height: clamp(180px, 28vh, 260px); }
+.gs-fnote { padding: 0 12px 10px; }
+.gs-tag { font-weight: 700; }
+.gs-name { overflow-wrap: anywhere; }
+.gs-wrow { display: grid; gap: 4px; }
+.gs-stats { background: var(--panel); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; }
+.gs-stats table { width: 100%; border-collapse: collapse; font: 0.85rem var(--font-mono); font-variant-numeric: tabular-nums; }
+.gs-stats caption { text-align: left; padding: 8px 12px 0; font: 0.78rem var(--font-body); color: var(--muted); }
+.gs-stats th, .gs-stats td { padding: 5px 12px; text-align: right; white-space: nowrap; }
+.gs-stats thead th { font: 700 0.78rem var(--font-body); color: var(--muted); border-bottom: 1px solid var(--line); }
+.gs-stats tbody th { text-align: left; }
+.gs-wrow[hidden] { display: none; }

@@ -3,8 +3,9 @@
 Writes Web/routh-hurwitz/*.html, Web/root-locus/*.html, Web/bode/*.html (the
 examples with a Bode design, c0_bd in pages_control.py),
 Web/root-locus/root-locus-animation.html, Web/frequency-response/*.html,
-Web/nyquist/*.html and Web/index.html from the page definitions in
-pages_control.py, pages_rl.py, pages_fr.py and pages_nyq.py. The pages
+Web/nyquist/*.html, Web/gang-of-six/*.html and Web/index.html from the page
+definitions in pages_control.py, pages_rl.py, pages_fr.py, pages_nyq.py and
+pages_gos.py. The pages
 load ../engine.js (plus ../fr.js or ../nyquist.js) and ../sim.css, so the Web
 folder works as is from a double-click or on a web server (GitHub Pages).
 """
@@ -16,6 +17,7 @@ from pages_control import PAGES
 from pages_fr import FR_PAGES
 from pages_nyq import NYQ_PAGES
 from pages_rl import RL_PAGES
+from pages_gos import GOS_PAGES
 
 WEB = pathlib.Path(__file__).resolve().parent.parent
 REPO = WEB.parent
@@ -106,6 +108,10 @@ def main():
         write(WEB / 'nyquist' / f'{name}.html', SHELL.format(
             title=p['title'], h1=html.escape(p['h1']), lead=html.escape(p['lead']),
             source='pages_nyq.py', matlab=p['matlab'], scripts=tags(p['scripts']), pre='', js=p['js']))
+    for name, p in GOS_PAGES.items():
+        write(WEB / 'gang-of-six' / f'{name}.html', SHELL.format(
+            title=p['title'], h1=html.escape(p['h1']), lead=html.escape(p['lead']),
+            source='pages_gos.py', matlab=p['matlab'], scripts=tags(['engine.js', 'gos.js']), pre='', js=p['js']))
     write(WEB / 'index.html', index())
     write(REPO / 'index.html', home())
 
@@ -124,6 +130,7 @@ def index():
          bode_pages()),
         ('frequency-response', 'Frequency Response', 'Chapter 7 demos: what a linear system does to a sinusoid, and a song played through G(s).', FR_PAGES.items()),
         ('nyquist', 'Nyquist', 'Chapter 9: draw a curve or contour on the s-plane and see its image through L(s); encirclements of −1 and the Nyquist criterion.', NYQ_PAGES.items()),
+        ('gang-of-six', 'Gang of Six', 'Chapter 11: two controllers on the same plant, the same disturbance and the same sensor noise. What reaches the output, what reaches the actuator.', GOS_PAGES.items()),
     ]
     def section(f, t, d, it, first=()):   # first: cards shown alone in their own row
         top = ''.join(f'    <ul class="ix-list ix-first">\n{cards(f, [x])}\n    </ul>\n' for x in first)
@@ -160,6 +167,7 @@ def index():
 HOME_CHAPTERS = [   # (repo folder, browser demo folder)
     ('Routh Hurwitz', 'routh-hurwitz'), ('Root Locus', 'root-locus'),
     ('Frequency Response', 'frequency-response'), ('Bode Plots', 'bode'), ('Nyquist', 'nyquist'),
+    ('Gang of Six', 'gang-of-six'),
 ]
 HIDE = {   # files kept in the repo but not listed on the course home
     'Root Locus/Mass Spring Damper/MSD_sim.slx', 'Root Locus/Mass Spring Damper/MSD_Control_Design.pdf',
@@ -170,7 +178,7 @@ FR_FOLDER = {'Servo (First Order)': 'servo', 'Spring Damper (High Pass)': 'sprin
 NYQ_FOLDER = {'Contour Mapping': 'contour-mapping', 'Bicycle': 'bicycle'}
 RL_FOLDER = {'Root Locus Animation': 'root-locus-animation'}
 FIRST = {'Root Locus': ['Root Locus Animation']}   # cards shown first, alone in their own row
-DEMO_PAGES = {'frequency-response': FR_PAGES, 'nyquist': NYQ_PAGES}
+DEMO_PAGES = {'frequency-response': FR_PAGES, 'nyquist': NYQ_PAGES, 'gang-of-six': GOS_PAGES}
 # Lecture notes: replace this file with the new main.pdf (same name) to update the link.
 NOTES_URL = 'Lecture%20Notes/ME3600_Lecture_Notes.pdf'
 NOTES_INFO = 'PDF, 523 pages, 27 MB'
