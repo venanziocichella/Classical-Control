@@ -75,6 +75,8 @@ ControlSim.run({
   plant: (x, u) => [v * Math.cos(x[2]), v * Math.sin(x[2]), v / l * u],
   x0: [0, 0, 0],
   y: x => x[1] + l * Math.sin(x[2]),             // lateral position of the front [m]
+  // linearized about theta = 0: cos(theta) = 1, sin(theta) = theta
+  linear: { plant: (x, u) => [v, v * x[2], v / l * u], y: x => x[1] + l * x[2] },
   r: t => lanes[Math.floor(t / 8) % lanes.length],
   failed: x => Math.abs(x[1] - 2) > 4,
   failText: 'Off the road!',
@@ -177,6 +179,7 @@ const L = 1;        // pendulum length [m]
 ControlSim.run({
   C0: DEFAULT_C,
   plant: (x, u) => [x[1], g0 / L * Math.sin(x[0]) + u],   // theta'' = g/L sin(theta) + u
+  linear: { plant: (x, u) => [x[1], g0 / L * x[0] + u] },   // sin(theta) = theta
   x0: [5 * Math.PI / 180, 0],
   y: x => x[0],
   r: t => 0,
@@ -265,6 +268,7 @@ const targets = [30, -30, 60, 0, -45, 15].map(a => a * Math.PI / 180);
 ControlSim.run({
   C0: DEFAULT_C,
   plant: (x, u) => [x[1], u - k * x[1] - g0 / L * Math.sin(x[0])],
+  linear: { plant: (x, u) => [x[1], u - k * x[1] - g0 / L * x[0]] },   // sin(theta) = theta
   x0: [0, 0],
   y: x => x[0],
   r: t => targets[Math.floor(t / 4) % targets.length],
@@ -451,6 +455,8 @@ ControlSim.runGame({
     const V = clamp(Kp1 * (ref - z[2]), Vmax);
     return [z[1], c * Math.sin(z[2]), z[3], (K * V - z[3]) / tau];
   },
+  // linear model G(s): sin(angle) = angle, servo voltage not saturated
+  linear: { plant: (z, ref) => [z[1], c * z[2], z[3], (K * Kp1 * (ref - z[2]) - z[3]) / tau] },
   error: (z, a, g) => g.r[a] - z[0],
   combine: (uc, hum, mode) => clamp(mode === 'controller' ? uc + 0.3 * hum : hum, thMax),
   humanMax: 0.3,
@@ -504,6 +510,7 @@ ControlSim.runGame({
   nAxes: 1,
   z0: () => [theta0, 0, 0, 0],
   plant: (x, u) => [x[1], (kg * Math.sin(x[0]) + 6 * u) / Dth, x[3], (-kg * Math.sin(x[0]) - kpsi * u) / Dpsi],
+  linear: { plant: (x, u) => [x[1], (kg * x[0] + 6 * u) / Dth, x[3], (-kg * x[0] - kpsi * u) / Dpsi] },   // sin(theta) = theta
   error: z => -z[0],
   combine: (uc, hum, mode) => mode === 'controller' ? Math.max(-uCtrlMax, Math.min(uCtrlMax, uc)) + 0.3 * hum : hum,
   humanMax: uHumanMax,
@@ -562,6 +569,14 @@ ControlSim.runGame({
     const ydd = (r1 * a22 - a12 * r2) / det, thdd = (a11 * r2 - a12 * r1) / det;
     return [x[1], thdd, x[3], ydd];
   },
+  linear: {   // about theta = 0: cos = 1, sin = theta, theta'^2 term dropped
+    plant(x, u) {
+      const a11 = M + m, a12 = m * l, a22 = I + m * l * l;
+      const r1 = u - mu * x[3], r2 = m * g0 * l * x[0];
+      const det = a11 * a22 - a12 * a12;
+      return [x[1], (a11 * r2 - a12 * r1) / det, x[3], (r1 * a22 - a12 * r2) / det];
+    }
+  },
   error: z => -z[0],
   combine: (uc, hum, mode) => mode === 'controller' ? Math.max(-uCtrlMax, Math.min(uCtrlMax, uc)) + 0.3 * hum : hum,
   humanMax: uHumanMax,
@@ -598,9 +613,11 @@ ControlSim.runGame({
 BIKE_JS = r"""
 // Rear-steered bicycle (Chapter 1 running example; Astrom, Klein, Lennartsson 2005).
 // Point mass at height h, a distance a behind the front contact point; wheelbase b.
-// Lean phi (left > 0), rear steering angle delta (rear wheel turned left > 0):
-//   h phi'' - g sin(phi) = (V^2/b) delta - (a V/b) delta'
-// State x = [phi, z] with z = phi' + (aV/(bh)) delta, so the input derivative is not needed.
+// Lean phi (left > 0), rear steering angle delta (rear wheel turned left > 0).
+// Nonlinear model (gravity, centripetal acceleration V^2 tan(delta)/b with lever arm h cos(phi)):
+//   h phi'' - g sin(phi) = cos(phi) [ (V^2/b) tan(delta) - (a V/b) d/dt tan(delta) ]
+// State x = [phi, z] with z = phi' + (aV/(bh)) cos(phi) tan(delta), so the input derivative is not needed.
+// Linearized about phi = delta = 0:  h phi'' - g phi = (V^2/b) delta - (a V/b) delta'.
 const a = 0.5, b = 1, h = 1, g0 = 9.81;
 let V = 3;   // forward speed [m/s], set by the slider
 const fmt2 = v => (+v.toFixed(3)).toString();
@@ -608,9 +625,14 @@ const fmt2 = v => (+v.toFixed(3)).toString();
 ControlSim.run({
   C0: DEFAULT_C,
   plant: (x, u) => {
-    const k = a * V / (b * h);
-    return [x[1] - k * u, g0 / h * Math.sin(x[0]) + V * V / (b * h) * u];
+    const k = a * V / (b * h), w = Math.tan(u), cs = Math.cos(x[0]), sn = Math.sin(x[0]);
+    const dphi = x[1] - k * cs * w;
+    return [dphi, g0 / h * sn + V * V / (b * h) * cs * w - k * sn * dphi * w];
   },
+  linear: { plant: (x, u) => {
+    const k = a * V / (b * h);
+    return [x[1] - k * u, g0 / h * x[0] + V * V / (b * h) * u];
+  } },
   x0: [3 * Math.PI / 180, 0],
   y: x => x[0],
   r: t => 0,

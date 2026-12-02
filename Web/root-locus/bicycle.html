@@ -22,9 +22,11 @@ const DEFAULT_C = '9*(s+3)/(s+20)';   // default C(s) of the Root Locus example
 
 // Rear-steered bicycle (Chapter 1 running example; Astrom, Klein, Lennartsson 2005).
 // Point mass at height h, a distance a behind the front contact point; wheelbase b.
-// Lean phi (left > 0), rear steering angle delta (rear wheel turned left > 0):
-//   h phi'' - g sin(phi) = (V^2/b) delta - (a V/b) delta'
-// State x = [phi, z] with z = phi' + (aV/(bh)) delta, so the input derivative is not needed.
+// Lean phi (left > 0), rear steering angle delta (rear wheel turned left > 0).
+// Nonlinear model (gravity, centripetal acceleration V^2 tan(delta)/b with lever arm h cos(phi)):
+//   h phi'' - g sin(phi) = cos(phi) [ (V^2/b) tan(delta) - (a V/b) d/dt tan(delta) ]
+// State x = [phi, z] with z = phi' + (aV/(bh)) cos(phi) tan(delta), so the input derivative is not needed.
+// Linearized about phi = delta = 0:  h phi'' - g phi = (V^2/b) delta - (a V/b) delta'.
 const a = 0.5, b = 1, h = 1, g0 = 9.81;
 let V = 3;   // forward speed [m/s], set by the slider
 const fmt2 = v => (+v.toFixed(3)).toString();
@@ -32,9 +34,14 @@ const fmt2 = v => (+v.toFixed(3)).toString();
 ControlSim.run({
   C0: DEFAULT_C,
   plant: (x, u) => {
-    const k = a * V / (b * h);
-    return [x[1] - k * u, g0 / h * Math.sin(x[0]) + V * V / (b * h) * u];
+    const k = a * V / (b * h), w = Math.tan(u), cs = Math.cos(x[0]), sn = Math.sin(x[0]);
+    const dphi = x[1] - k * cs * w;
+    return [dphi, g0 / h * sn + V * V / (b * h) * cs * w - k * sn * dphi * w];
   },
+  linear: { plant: (x, u) => {
+    const k = a * V / (b * h);
+    return [x[1] - k * u, g0 / h * x[0] + V * V / (b * h) * u];
+  } },
   x0: [3 * Math.PI / 180, 0],
   y: x => x[0],
   r: t => 0,

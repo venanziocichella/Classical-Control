@@ -27,6 +27,7 @@ const L = 1;        // pendulum length [m]
 ControlSim.run({
   C0: DEFAULT_C,
   plant: (x, u) => [x[1], g0 / L * Math.sin(x[0]) + u],   // theta'' = g/L sin(theta) + u
+  linear: { plant: (x, u) => [x[1], g0 / L * x[0] + u] },   // sin(theta) = theta
   x0: [5 * Math.PI / 180, 0],
   y: x => x[0],
   r: t => 0,

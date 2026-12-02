@@ -32,6 +32,7 @@ ControlSim.runGame({
   nAxes: 1,
   z0: () => [theta0, 0, 0, 0],
   plant: (x, u) => [x[1], (kg * Math.sin(x[0]) + 6 * u) / Dth, x[3], (-kg * Math.sin(x[0]) - kpsi * u) / Dpsi],
+  linear: { plant: (x, u) => [x[1], (kg * x[0] + 6 * u) / Dth, x[3], (-kg * x[0] - kpsi * u) / Dpsi] },   // sin(theta) = theta
   error: z => -z[0],
   combine: (uc, hum, mode) => mode === 'controller' ? Math.max(-uCtrlMax, Math.min(uCtrlMax, uc)) + 0.3 * hum : hum,
   humanMax: uHumanMax,

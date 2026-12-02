@@ -2,7 +2,8 @@
  * Classical-Control demos (port of the *_Realtime_Demo.m engine).
  *
  * A page calls ControlSim.run(config) with the parts that differ between
- * examples: the nonlinear plant, its linear model G(s), the reference, the
+ * examples: the nonlinear plant, its linear model G(s) (optionally cfg.linear,
+ * a linear plant the user can switch to), the reference, the
  * limits, the disturbance and a drawScene() for the animation. Everything
  * else (C(s) parser, state-space realization, RK4 loop, plots, panel) is here.
  *
@@ -351,6 +352,28 @@
   }
 
   // Controller and closed-loop poles sections, shared by both kinds of demo.
+  // Nonlinear / linear model selector, shown only when the page gives cfg.linear
+  // = { plant(x, u), y?(x), note? }. It sets cfg.model ('nonlinear' or 'linear')
+  // and calls onChange() so the sim restarts from the initial state.
+  function modelToggle(cfg, onChange) {
+    cfg.model = 'nonlinear';
+    const btnN = el('button', { type: 'button', class: 'cs-btn cs-toggle', 'aria-pressed': 'true', onclick: () => set('nonlinear') }, ['Nonlinear (real)']);
+    const btnL = el('button', { type: 'button', class: 'cs-btn cs-toggle', 'aria-pressed': 'false', onclick: () => set('linear') }, ['Linear G(s)']);
+    function set(m) {
+      if (cfg.model === m) return;
+      cfg.model = m;
+      btnN.setAttribute('aria-pressed', String(m === 'nonlinear'));
+      btnL.setAttribute('aria-pressed', String(m === 'linear'));
+      onChange();
+    }
+    return el('div', { class: 'cs-model' }, [
+      el('div', { class: 'cs-row', role: 'group', 'aria-label': 'Simulated model' }, [btnN, btnL]),
+      el('p', { class: 'cs-note', text: cfg.linear.note ||
+        'Simulate the real nonlinear system or its linearization G(s). Design C(s) on G(s), then check that it still works on the nonlinear model.' })]);
+  }
+  const plantOf = cfg => (cfg.model === 'linear' ? cfg.linear.plant : cfg.plant);
+  const outOf = (cfg, x) => (cfg.model === 'linear' && cfg.linear.y ? cfg.linear.y(x) : cfg.y(x));
+
   function controllerPanel(cfg, onApply) {
     const self = {};
     const gBox = el('div', { class: 'cs-tf' }, [el('span', { class: 'cs-lhs', text: 'G(s) =' }), fracEl(tfParts(cfg.G.num, cfg.G.den))]);
@@ -373,8 +396,11 @@
         el('p', { class: 'cs-note', text: cfg.loopText || 'The controller sees the error e = r − y and outputs u = C(s) e.' })]),
       el('section', { class: 'cs-sec' }, [
         el('h2', {}, ['Closed-loop poles ', badge]), poleCv, poleList,
-        el('p', { class: 'cs-note', text: 'Roots of 1 + C(s)G(s) = 0 for the linear model G(s). The simulation itself uses the nonlinear plant with saturation.' })])
+        el('p', { class: 'cs-note', text: cfg.linear
+          ? 'Roots of 1 + C(s)G(s) = 0 for the linear model G(s). The simulation uses the model chosen under Plant, with input saturation.'
+          : 'Roots of 1 + C(s)G(s) = 0 for the model G(s). The simulation uses the same plant with input saturation.' })])
     ];
+    if (cfg.linear) self.sections[0].append(modelToggle(cfg, () => (self.onModel || onApply)()));
     let qctx = null;
     self.mount = () => { qctx = setupCanvas(poleCv); };
 
@@ -604,12 +630,12 @@
     cp.mount();
 
     function deriv(x, xc) {
-      const ctrl = cp.ctrl, e = r - cfg.y(x) - nz;
+      const ctrl = cp.ctrl, e = r - outOf(cfg, x) - nz;
       let uc = ctrl.D * e;
       for (let i = 0; i < ctrl.n; i++) uc += ctrl.C[i] * xc[i];
       const us = Math.min(Math.max(uc, cfg.uLim[0]), cfg.uLim[1]);
       const dxc = ctrl.A.map((row, i) => row.reduce((s, a, j) => s + a * xc[j], 0) + ctrl.B[i] * e);
-      return [cfg.plant(x, us + d), dxc, us];
+      return [plantOf(cfg)(x, us + d), dxc, us];
     }
     const axpy = (v, h, k) => v.map((vi, i) => vi + h * k[i]);
     function step(h) {
@@ -657,15 +683,16 @@
           step(dt); carry -= dt; sample += dt;
           if (sample >= win / NH) {
             sample = 0;
-            hist.t.push(t); hist.y.push(cfg.y(x) * cfg.yScale); hist.r.push(r * cfg.yScale);
-            hist.m.push(sigma > 0 ? (cfg.y(x) + nz) * cfg.yScale : NaN);
+            const yv = outOf(cfg, x);
+            hist.t.push(t); hist.y.push(yv * cfg.yScale); hist.r.push(r * cfg.yScale);
+            hist.m.push(sigma > 0 ? (yv + nz) * cfg.yScale : NaN);
             hist.u.push(u);
             if (hist.t.length > NH) { hist.t.shift(); hist.y.shift(); hist.r.shift(); hist.m.shift(); hist.u.shift(); }
           }
         }
       } else carry = 0;
       const colors = colorsNow();
-      const state = { x, r, d, u, t, colors };
+      const state = { x, r, d, u, t, colors, model: cfg.model || 'nonlinear' };
       const b = typeof cfg.bounds === 'function' ? cfg.bounds(state) : cfg.bounds;
       drawWorld(sceneCv, sctx, b, cfg.drawScene, state);
       const t1 = Math.max(win, t);
@@ -722,6 +749,7 @@
     const lblNow = el('div', { class: 'cs-score' }), lblBest = el('div', { class: 'cs-score' });
     const lblPad = el('p', { class: 'cs-note', text: 'Gamepad: press any button so the browser detects it.' });
     const cp = controllerPanel(cfg, () => { reset(); setMode('controller'); });
+    cp.onModel = () => reset();   // switching the model restarts, it does not change who is in control
 
     const panel = el('aside', { class: 'cs-panel' }, [
       el('section', { class: 'cs-sec' }, [
@@ -773,7 +801,7 @@
         dzc = new Array(ctrl.n).fill(0);
         u = cfg.combine(0, hum, 'human');
       }
-      return [cfg.plant(z, u), dzc, u];
+      return [plantOf(cfg)(z, u), dzc, u];
     }
     const axpy = (v, h, k) => v.map((vi, i) => vi + h * k[i]);
     function step(h) {
@@ -862,7 +890,7 @@
         while (carry >= dt && !fallen) { step(dt); carry -= dt; }
       } else carry = 0;
       const colors = colorsNow();
-      const state = { Z, U, human, mode, g, colors, fallen };
+      const state = { Z, U, human, mode, g, colors, fallen, model: cfg.model || 'nonlinear' };
       const b = typeof cfg.bounds === 'function' ? cfg.bounds(state) : cfg.bounds;
       drawWorld(sceneCv, sctx, b, cfg.drawScene, state);
       cp.drawPoles(colors);
