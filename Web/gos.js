@@ -9,6 +9,7 @@
  * function (S_G = G/(1+CG): d -> y, S_C = C/(1+CG): n -> u, S, T) for A and B.
  *
  * config: G {num, den, text} (descending powers), plant(x, u), x0, y(x),
+ *   linear {plant, y?, note?} (optional: adds a Nonlinear / Linear G(s) switch),
  *   yScale, yLabel, uLim, uLabel, r(t) (reference steps), presets [{name, C}],
  *   A0, B0 (preset index of each controller), dist {unit, max, step, value,
  *   digits, period, wMin, wMax, w0, text}, noise {max, step, unit, digits},
@@ -144,7 +145,8 @@
     const tLbl = el('span', { class: 'cs-time', text: 't = 0.0 s' });
 
     const panel = el('aside', { class: 'cs-panel' }, [
-      el('section', { class: 'cs-sec' }, [el('h2', { text: 'Plant' }), gBox, el('p', { class: 'cs-note', text: cfg.G.text })]),
+      el('section', { class: 'cs-sec' }, [el('h2', { text: 'Plant' }), gBox, el('p', { class: 'cs-note', text: cfg.G.text })]
+        .concat(cfg.linear ? [modelToggle()] : [])),
       ctrls[0].section, ctrls[1].section,
       el('section', { class: 'cs-sec' }, [
         el('h2', { text: 'Disturbance d (plant input)' }), dSel, dSl, el('div', { class: 'cs-row cs-mid' }, [dLbl]), wRow,
@@ -161,6 +163,27 @@
           speedSelect([0.25, 0.5, 1, 2, 5, 10], 1, v => { speed = v; dt = 1e-3 * Math.max(1, speed / 2); })]),
         tLbl, el('p', { class: 'cs-note', text: 'Keys: ← / → kick, R reset, Space pause.' })])
     ]);
+
+    // Nonlinear / linear model selector (same buttons as engine.js), shown only
+    // when the page gives cfg.linear = { plant(x, u), y?(x), note? }.
+    function modelToggle() {
+      cfg.model = 'nonlinear';
+      const btnN = el('button', { type: 'button', class: 'cs-btn cs-toggle', 'aria-pressed': 'true', onclick: () => set('nonlinear') }, ['Nonlinear (real)']);
+      const btnL = el('button', { type: 'button', class: 'cs-btn cs-toggle', 'aria-pressed': 'false', onclick: () => set('linear') }, ['Linear G(s)']);
+      function set(m) {
+        if (cfg.model === m) return;
+        cfg.model = m;
+        btnN.setAttribute('aria-pressed', String(m === 'nonlinear'));
+        btnL.setAttribute('aria-pressed', String(m === 'linear'));
+        reset();
+      }
+      return el('div', { class: 'cs-model' }, [
+        el('div', { class: 'cs-row', role: 'group', 'aria-label': 'Simulated model' }, [btnN, btnL]),
+        el('p', { class: 'cs-note', text: cfg.linear.note ||
+          'Both loops simulate the real nonlinear system or its linearization G(s). Design C(s) on G(s), then check it on the nonlinear model.' })]);
+    }
+    const plantOf = () => (cfg.model === 'linear' ? cfg.linear.plant : cfg.plant);
+    const outOf = x => (cfg.model === 'linear' && cfg.linear.y ? cfg.linear.y(x) : cfg.y(x));
 
     // ---------- main area
     const scenes = ctrls.map(c => el('canvas', { class: 'cs-scene gs-scene', 'aria-label': (cfg.sceneLabel || 'animation') + ', controller ' + c.tag }));
@@ -191,12 +214,12 @@
       return v + (tt < kickUntil ? kick : 0);
     }
     function deriv(c, x, xc) {
-      const k = c.ctrl, e = r - cfg.y(x) - nz;
+      const k = c.ctrl, e = r - outOf(x) - nz;
       let uc = k.D * e;
       for (let i = 0; i < k.n; i++) uc += k.C[i] * xc[i];
       const us = Math.min(Math.max(uc, cfg.uLim[0]), cfg.uLim[1]);
       const dxc = k.A.map((row, i) => row.reduce((s, a, j) => s + a * xc[j], 0) + k.B[i] * e);
-      return [cfg.plant(x, us + d), dxc, us];
+      return [plantOf()(x, us + d), dxc, us];
     }
     const axpy = (v, h, k) => v.map((vi, i) => vi + h * k[i]);
     function stepOne(c, s, h) {
@@ -315,7 +338,7 @@
           if (sample >= win / NH) {
             sample = 0;
             hist.t.push(t); hist.r.push(r * cfg.yScale); hist.d.push(d);
-            sims.forEach((s, k) => { hist.y[k].push(s.dead ? NaN : cfg.y(s.x) * cfg.yScale); hist.u[k].push(s.dead ? NaN : s.u); });
+            sims.forEach((s, k) => { hist.y[k].push(s.dead ? NaN : outOf(s.x) * cfg.yScale); hist.u[k].push(s.dead ? NaN : s.u); });
             if (hist.t.length > NH) { hist.t.shift(); hist.r.shift(); hist.d.shift(); hist.y.forEach(a => a.shift()); hist.u.forEach(a => a.shift()); }
           }
         }
