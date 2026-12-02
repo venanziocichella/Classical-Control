@@ -1,46 +1,25 @@
-%CH14_FIGURES  Chapter 14 (internal model control) figures.
-%   ch14_ex1Bode1  Bode plot of G = 10/(s+10)
-%   ch14_ex1Bode2  |T|, T = QG = 10/((s+10)(s+1)), Q = 1/(s+1)
-%   ch14_ex1Bode3  |S|, S = 1 - QG
-%   ch14_u1, ch14_y1  G1 = (s+1)/(s+10), Q1 = 1/G1
-%   ch14_u2, ch14_y2  G2 = (s-1)/(s+10), Q2 = 1/G2
-%       d = sin t, d_o = sin 2t, r = unit step:  U = Q(R - D_o) - D,  Y = R
+%CH14_FIGURES  Chapter 14 (observability) figures.
+%   ch14_highwire_theta, ch14_highwire_phi   linearized highwire artist, u = 0, from
+%       x0a = [0.05 0 0 0]' and x0b = [0.05 0.5 0 -0.3]' (x = [theta phi dtheta dphi]):
+%       identical body tilt theta(t), different pole angle phi(t)
 S = me3600_plotstyle();
-s = tf('s'); G = 10/(s + 10); Q = 1/(s + 1); T = Q*G; Sens = 1 - T;
 
-%% Bode plot of G
-w = logspace(-1, 3, 1000);
-[m, p] = me3600_fresp(G, w);
-[fig, am, ap] = me3600_bodeaxes(4.2);
-plot(am, w, m, 'Color', S.blue); plot(ap, w, p, 'Color', S.blue);
-am.YLim = [-42 3]; set(ap, 'YLim', [-95 5], 'YTick', [-90 -45 0], 'XLim', w([1 end]));
-me3600_save(fig, 'ch14_ex1Bode1');
-
-%% |T| and |S|
-M = {'ch14_ex1Bode2', T, [1e-1 1e2], [-62 3], '$|T(j\omega)|$ (dB)'
-     'ch14_ex1Bode3', Sens, [1e-1 1e1], [-20 5], '$|S(j\omega)|$ (dB)'};
+Ia = 111.25; c = (75*2/2 + 5*1.5)*9.8; J = 10.4;
+A = [0 0 1 0; 0 0 0 1; c/Ia 0 0 0; 0 0 0 0];
+t = linspace(0, 1, 501);
+x0 = {[0.05; 0; 0; 0], [0.05; 0.5; 0; -0.3]};
+col = {S.blue, S.orange}; sty = {'-', '--'}; lab = {'$x_{0,a}$', '$x_{0,b}$'};
+figt = me3600_figure(2.9, 2.3); axt = axes(figt);
+figp = me3600_figure(2.9, 2.3); axp = axes(figp);
+ht = gobjects(1, 2); hp = gobjects(1, 2);
 for k = 1:2
-    w = logspace(log10(M{k, 3}(1)), log10(M{k, 3}(2)), 1000);
-    fig = me3600_figure(S.W, 3.0); ax = axes(fig);
-    set(ax, 'XScale', 'log', 'XMinorGrid', 'on', 'XLim', M{k, 3}, 'YLim', M{k, 4});
-    plot(ax, w, me3600_fresp(M{k, 2}, w), 'Color', S.blue);
-    xlabel(ax, 'Frequency $\omega$ (rad/s)'); ylabel(ax, M{k, 5});
-    me3600_save(fig, M{k, 1});
+    X = cell2mat(arrayfun(@(tt) expm(A*tt)*x0{k}, t, 'UniformOutput', false));
+    ht(k) = plot(axt, t, X(1, :), sty{k}, 'Color', col{k});
+    hp(k) = plot(axp, t, X(2, :), sty{k}, 'Color', col{k});
 end
-
-%% Plant inversion: minimum phase and nonminimum phase plants
-t = linspace(0, 15, 6001); r = ones(size(t)); d = sin(t); do = sin(2*t);
-Gs = {(s + 1)/(s + 10), (s - 1)/(s + 10)};
-for k = 1:2
-    Qk = 1/Gs{k};
-    u = lsim(Qk, r - do, t).' - d;
-    y = lsim(minreal(Qk*Gs{k}), r, t).';       % Y = R (1 - QG = 0)
-    V = {sprintf('ch14_u%d', k), u, '$u(t)$'; sprintf('ch14_y%d', k), y, '$y(t)$'};
-    for j = 1:2
-        fig = me3600_figure(2.7, 2.2); ax = axes(fig);
-        plot(ax, t, V{j, 2}, 'Color', S.blue); ax.XLim = [0 15];
-        if j == 2, ax.YLim = [0 1.2]; end
-        xlabel(ax, 'Time (s)'); ylabel(ax, V{j, 3});
-        me3600_save(fig, V{j, 1});
-    end
-end
+set(axt, 'XLim', [0 1]); xlabel(axt, 'Time (s)'); ylabel(axt, 'Body tilt $\theta$ (rad)');
+legend(ht, lab, 'Location', 'northwest');
+set(axp, 'XLim', [0 1], 'YLim', [-0.1 0.6]); xlabel(axp, 'Time (s)'); ylabel(axp, 'Pole angle $\varphi$ (rad)');
+legend(hp, lab, 'Location', 'northeast');
+me3600_save(figt, 'ch14_highwire_theta');
+me3600_save(figp, 'ch14_highwire_phi');
