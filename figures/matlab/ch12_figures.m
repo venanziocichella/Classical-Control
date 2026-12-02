@@ -1,83 +1,66 @@
-%CH12_FIGURES  Chapter 12 (non-minimum phase zeros) figures.
-%   ch12_car_forward, ch12_car_reverse  step responses of (s+1)/s^2 and -(s-1)/s^2
-%   ch12_bode_mp_nmp   Bode plots of s+a and s-a, a = 10
-%   ch12_weight        y(t) and e^{-z1 t}, Y(s) = -(s-10)/((s+1)(s+0.5)) 1/s, z1 = 10
-%   ch12_area          y(t) e^{-z1 t}: positive area blue, negative area red
-%   ch12_waterbed_nmp  |S|, angle S for G = (s-1)/((s+2)(s+5)), C = -(2s+3)/s, -(2s+6)/s
-%   ch12_waterbed_mp   |S|, angle S for G = (s+1)/((s+2)(s+5)), C = (5s+20)/s, (5s+40)/s
+%CH12_FIGURES  Chapter 12 (state-space models) figures.
+%   Mass-spring-damper A = [0 1; -40 -8.8], B = [0; 1] (m = 1, b = 8.8, k = 40):
+%   ch12_msd_free_time    free response x(t) = e^{At} x0, x0 = [0.1; 0]
+%   ch12_msd_free_phase   the same trajectory in the state plane (x1, x2)
+%   ch12_modes            upright pendulum A = [0 1; 9.8 -1]: free responses
+%                         from initial states on the two eigenvectors
+%   ch12_zoh              mass-spring-damper driven through a zero-order hold,
+%                         T = 0.1 s: continuous output and discrete samples
 S = me3600_plotstyle();
-SUBW = 2.75; SUBH = 2.2;
+A = [0 1; -40 -8.8]; B = [0; 1]; C = [1 0];
 
-%% Car example
-t = linspace(0, 3, 600);
-Y = {'ch12_car_forward', t + t.^2/2; 'ch12_car_reverse', -t + t.^2/2};
-for k = 1:2
-    fig = me3600_figure(SUBW, SUBH); ax = axes(fig);
-    plot(ax, t, Y{k, 2}, 'Color', S.blue);
-    yline(ax, 0, 'k', 'LineWidth', 0.6);
-    ax.XLim = [0 3];
-    xlabel(ax, 'Time (s)'); ylabel(ax, 'Nose position $y(t)$');
-    me3600_save(fig, Y{k, 1});
+%% Free response of the mass-spring-damper
+x0 = [0.1; 0]; t = linspace(0, 1.5, 1501);
+X = zeros(2, numel(t));
+for k = 1:numel(t), X(:, k) = expm(A*t(k))*x0; end
+fig = me3600_figure(2.9, 2.3); ax = axes(fig);
+h1 = plot(ax, t, X(1, :), 'Color', S.blue);
+h2 = plot(ax, t, X(2, :)/10, 'Color', S.orange);
+set(ax, 'XLim', [0 1.5], 'YLim', [-0.1 0.11]);
+xlabel(ax, 'Time (s)'); ylabel(ax, 'State');
+legend([h1 h2], {'$x_1=p$ (m)', '$x_2/10=\dot p/10$ (m/s)'}, 'Location', 'southeast');
+me3600_save(fig, 'ch12_msd_free_time');
+
+fig = me3600_figure(2.9, 2.3); ax = axes(fig);
+plot(ax, X(1, :), X(2, :), 'Color', S.blue);
+plot(ax, x0(1), x0(2), 'o', 'Color', S.blue, 'MarkerFaceColor', S.blue, 'MarkerSize', 4);
+plot(ax, 0, 0, '+', 'Color', S.gray, 'MarkerSize', 7, 'LineWidth', 1);
+text(ax, x0(1), x0(2) + 0.08, '$x_0$', 'HorizontalAlignment', 'center');
+set(ax, 'XLim', [-0.03 0.11], 'YLim', [-0.6 0.25]);
+xlabel(ax, '$x_1=p$ (m)'); ylabel(ax, '$x_2=\dot p$ (m/s)');
+me3600_save(fig, 'ch12_msd_free_phase');
+
+%% Modes of the upright pendulum
+Ap = [0 1; 9.8 -1]; [V, L] = eig(Ap); [lam, i] = sort(diag(L), 'descend'); V = V(:, i);
+t = linspace(0, 1.2, 1201);
+fig = me3600_figure(4.4, 2.6); ax = axes(fig);
+h = gobjects(1, 2); col = {S.red, S.blue};
+for c = 1:2
+    v = V(:, c)/V(1, c)*0.05;            % initial angle 0.05 rad on each eigenvector
+    th = arrayfun(@(tt) [1 0]*expm(Ap*tt)*v, t);
+    h(c) = plot(ax, t, th, 'Color', col{c});
 end
+set(ax, 'XLim', [0 1.2], 'YLim', [0 1.0]);
+xlabel(ax, 'Time (s)'); ylabel(ax, '$\theta(t)$ (rad)');
+legend(h, {sprintf('$x_0$ on $v_1$ ($\\lambda_1=%.2f$)', lam(1)), ...
+           sprintf('$x_0$ on $v_2$ ($\\lambda_2=%.2f$)', lam(2))}, 'Location', 'northwest');
+me3600_save(fig, 'ch12_modes');
 
-%% Bode of s + a and s - a
-a = 10; w = logspace(-1, 3, 1000);
-[fig, am, ap] = me3600_bodeaxes(3.8, 4.6);
-[m1, p1] = me3600_fresp(tf([1 a], 1), w); [m2, p2] = me3600_fresp(tf([1 -a], 1), w);
-p1 = mod(p1, 360); p2 = mod(p2, 360);
-plot(am, w, m1, 'Color', S.blue); plot(am, w, m2, '--', 'Color', S.orange);
-h1 = plot(ap, w, p1, 'Color', S.blue); h2 = plot(ap, w, p2, 'Color', S.orange);
-am.XLim = w([1 end]);
-xline(am, a, ':', 'Color', S.gray, 'LineWidth', 0.8); xline(ap, a, ':', 'Color', S.gray, 'LineWidth', 0.8);
-set(am, 'YLim', [15 62], 'YTick', 20:10:60);
-set(ap, 'YLim', [-5 185], 'YTick', 0:45:180);
-legend(ap, [h1 h2], {'$G_1(s)=s+a$', '$G_2(s)=s-a$'}, 'Location', 'west');
-me3600_save(fig, 'ch12_bode_mp_nmp');
-
-%% Undershoot and the area condition
-z1 = 10; s = tf('s');
-G = -(s - z1)/((s + 1)*(s + 0.5));
-t = linspace(0, 1.5, 3001);
-y = step(G, t).'; wgt = exp(-z1*t);
-fig = me3600_figure(SUBW, SUBH); ax = axes(fig);
-m = t <= 0.5;
-h1 = plot(ax, t(m), y(m), 'Color', S.blue); h2 = plot(ax, t(m), wgt(m), 'Color', S.green);
-yline(ax, 0, 'k', 'LineWidth', 0.6);
-ax.XLim = [0 0.5];
-xlabel(ax, 'Time (s)'); ylabel(ax, 'Amplitude');
-legend(ax, [h1 h2], {'$y(t)$', '$e^{-z_1 t}$'}, 'Location', 'northeast');
-me3600_save(fig, 'ch12_weight');
-f = y.*wgt;
-fig = me3600_figure(SUBW, SUBH); ax = axes(fig);
-lt = @(c) 1 - 0.75*(1 - c);      % opaque version of a 75% tint
-fill(ax, [t fliplr(t)], [max(f, 0) zeros(size(t))], lt(S.blue), 'EdgeColor', 'none');
-fill(ax, [t fliplr(t)], [min(f, 0) zeros(size(t))], lt(S.red), 'EdgeColor', 'none');
-plot(ax, t, f, 'k', 'LineWidth', 0.8);
-yline(ax, 0, 'k', 'LineWidth', 0.6);
-ax.XLim = [0 1.5]; ax.Layer = 'top';
-xlabel(ax, 'Time (s)'); ylabel(ax, '$y(t)\,e^{-z_1 t}$');
-fprintf('integral of y e^(-z1 t) over [0,1.5] = %.2e\n', trapz(t, f));
-me3600_save(fig, 'ch12_area');
-
-%% Waterbed effect
-waterbed((s - 1)/((s + 2)*(s + 5)), {-(2*s + 3)/s, -(2*s + 6)/s}, 'ch12_waterbed_nmp', [-60 20], S);
-waterbed((s + 1)/((s + 2)*(s + 5)), {(5*s + 20)/s, (5*s + 40)/s}, 'ch12_waterbed_mp', [-60 5], S);
-
-%% ------------------------------------------------------------------------
-function waterbed(G, Cs, name, yl, S)
-w = logspace(-2, 2, 2000);
-[fig, am, ap] = me3600_bodeaxes(4.0, 4.6);
-cols = [S.blue; S.orange]; h = gobjects(1, 2);
-for k = 1:2
-    [m, p] = me3600_fresp(feedback(1, Cs{k}*G), w, 90);
-    h(k) = plot(am, w, m, 'Color', cols(k, :)); plot(ap, w, p, 'Color', cols(k, :));
-    [mx, i] = max(m); fprintf('%s C%d: max |S| = %.2f dB at w = %.2f\n', name, k, mx, w(i));
-end
-am.XLim = w([1 end]);
-yline(am, 0, '--', 'Color', S.gray, 'LineWidth', 0.8);
-set(am, 'YLim', yl, 'YTick', 10*ceil(yl(1)/10):10:yl(2));
-yp = ap.YLim; ap.YTick = 45*ceil(yp(1)/45):45:yp(2);
-legend(am, h, {'$S_1(s)=\displaystyle\frac{1}{1+C_1(s)G(s)}$', '$S_2(s)=\displaystyle\frac{1}{1+C_2(s)G(s)}$'}, ...
-       'Location', 'southeast', 'FontSize', 8.5);
-me3600_save(fig, name);
-end
+%% Zero-order-hold discretization
+Ts = 0.1; N = 25; k = 0:N; ud = sin(2*Ts*k) + 0.5;      % samples of the input
+sysd = c2d(ss(A, B, C, 0), Ts, 'zoh');
+yd = lsim(sysd, ud, k*Ts);
+tf_ = linspace(0, N*Ts, 2501); uh = ud(min(floor(tf_/Ts) + 1, N + 1));
+yc = lsim(ss(A, B, C, 0), uh, tf_);
+fig = me3600_figure(4.4, 2.7); ax = axes(fig);
+yyaxis(ax, 'left');
+h1 = plot(ax, tf_, yc, '-', 'Color', S.blue);
+h2 = plot(ax, k*Ts, yd, 'o', 'Color', S.blue, 'MarkerFaceColor', S.blue, 'MarkerSize', 3.5);
+ylabel(ax, 'Output $y$ (m)'); set(ax, 'YLim', [-0.04 0.05], 'YColor', S.blue);
+yyaxis(ax, 'right');
+h3 = plot(ax, tf_, uh, '-', 'Color', S.orange, 'LineWidth', 1);
+ylabel(ax, 'Held input $u$ (N)'); set(ax, 'YLim', [-2 2.5], 'YColor', S.orange);
+set(ax, 'XLim', [0 N*Ts]); xlabel(ax, 'Time (s)');
+legend([h1 h2 h3], {'$y(t)$, continuous model', '$y[k]$, discrete model', '$u(t)$, zero-order hold'}, ...
+       'Location', 'southwest');
+me3600_save(fig, 'ch12_zoh');
