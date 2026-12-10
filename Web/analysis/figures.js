@@ -52,7 +52,7 @@
     let ax = null;
     spec.set = (d) => {
       data = d; tips = [];
-      const pts = d.poles.concat(d.zeros).map(r => [r[0], r[1]]).concat([[0, 0]]);
+      const pts = d.poles.concat(d.zeros).concat(...(d.sets || []).map(st => st.home === false ? [] : st.pts)).map(r => [r[0], r[1]]).concat([[0, 0]]);
       const m = Math.max(1, ...pts.map(p => Math.hypot(p[0], p[1])));
       home = symY(boundsOf(pts, 0.25, m * 0.5));
       view = JSON.parse(JSON.stringify(home));
@@ -66,16 +66,27 @@
       if (data.grid) drawDampingGrid(P, pal, ax);
       for (const z of data.zeros) P.omark(ax.X(z[0]), ax.Y(z[1]), 5, pal.zero, 1.8);
       for (const p of data.poles) P.xmark(ax.X(p[0]), ax.Y(p[1]), 5, data.poleColor ? pal[data.poleColor] : pal.pole, 2);
+      for (const set of data.sets || []) {
+        const col = pal[set.color] || set.color;
+        for (const p of set.pts) {
+          const X = ax.X(p[0]), Y = ax.Y(p[1]);
+          if (set.marker === 'x') P.xmark(X, Y, 5, col, 2);
+          else if (set.marker === 'o') P.omark(X, Y, 5, col, 1.8);
+          else if (set.marker === 's') P.rect(X - 4.5, Y - 4.5, 9, 9, { fill: col, stroke: pal.bg, width: 1 });
+          else P.circle(X, Y, 1.6, { fill: col });
+        }
+      }
       for (const t of tips) LP.tip(P, pal, ax, ax.X(t.s[0]), ax.Y(t.s[1]), t.lines);
       P.unclip();
       ax.drawBox(P, pal);
-      if (data.poles.length || data.zeros.length)
+      if (data.sets) LP.legend(P, pal, ax, data.sets.filter(st => st.label).map(st => ({ label: st.label, color: pal[st.color] || st.color, marker: st.marker === 's' ? undefined : st.marker, width: 6 })), 'nw');
+      else if (data.poles.length || data.zeros.length)
         LP.legend(P, pal, ax, [{ label: 'pole', color: pal.pole, marker: 'x' }, { label: 'zero', color: pal.zero, marker: 'o' }].filter((_, k) => k === 0 ? data.poles.length : data.zeros.length), 'nw');
     };
     spec.click = (x, y, add) => {
       if (!ax) return;
       let best = null, bd = 14;
-      for (const [kind, list] of [['pole', data.poles], ['zero', data.zeros]]) for (const r of list) {
+      for (const [kind, list] of [['pole', data.poles], ['zero', data.zeros]].concat((data.sets || []).map(st => [st.kind || st.label || 'point', st.pts]))) for (const r of list) {
         const d = Math.hypot(ax.X(r[0]) - x, ax.Y(r[1]) - y);
         if (d < bd) { bd = d; best = { kind, r }; }
       }
@@ -386,6 +397,10 @@
       ax.drawFrame(P, pal, { zeroLines: true });
       if (!G) return;
       P.clip(ax.x, ax.y, ax.w, ax.h);
+      if (spec.opts.disk) {   // |1 + L| < 1: the LQR loop never enters this disk (Kalman inequality)
+        const dpts = Array.from({ length: 181 }, (_, k) => [ax.X(-1 + Math.cos(k * Math.PI / 90)), ax.Y(Math.sin(k * Math.PI / 90))]);
+        P.path(dpts, { fill: pal.shade, stroke: pal.muted, width: 0.8, close: true });
+      }
       if (spec.opts.margins) {
         const cpts = Array.from({ length: 181 }, (_, k) => [ax.X(Math.cos(k * Math.PI / 90)), ax.Y(Math.sin(k * Math.PI / 90))]);
         P.path(cpts, { stroke: pal.muted, width: 1, dash: [4, 4] });

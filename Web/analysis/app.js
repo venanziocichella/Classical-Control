@@ -544,93 +544,6 @@ ${s.join('\n')}</svg>`;
     return { start: run };
   }
 
-  // -------------------------------------------------------------- state space
-  function stateSpace(root, toOpenLoop) {
-    const ta = (v, label, rows = 3) => { const t = el('textarea', { class: 'cs-input an-mat', rows, spellcheck: 'false', 'aria-label': label }); t.value = v; return t; };
-    const A = ta('[0 1; -2 -3]', 'A'), B = ta('[0; 1]', 'B', 2), Cm = ta('[1 0]', 'C', 1), D = ta('0', 'D', 1), X0 = ta('[1; 0]', 'x0', 2);
-    const err = el('div', { class: 'cs-err', hidden: true });
-    const facts = el('div', { class: 'an-facts' });
-    const sel = el('select', { class: 'cs-select' }, [['none', 'No input (free response from x0)'], ['step', 'Step u = 1(t)'], ['impulse', 'Impulse u = δ(t)'], ['ramp', 'Ramp u = t'], ['sin', 'Sinusoid u = sin(ωt)']].map(([v, t]) => el('option', { value: v, text: t })));
-    sel.value = 'step';
-    const wIn = numInput(1, () => run());
-    const tIn = el('input', { class: 'cs-input an-num', type: 'text', placeholder: 'auto' });
-    const toOL = el('button', { type: 'button', class: 'cs-btn', text: 'Analyze G(s) in the Laplace domain' });
-    const pz = F.pzMap('Eigenvalues of A (poles)', 'ss_eigenvalues');
-    const fx = F.timePlot('States x(t)', 'ss_states', 280), fy = F.timePlot('Output y(t)', 'ss_output', 260);
-    const EX = [['Mass-spring-damper m=1, b=3, k=2', '[0 1; -2 -3]', '[0; 1]', '[1 0]', '0', '[1; 0]'],
-      ['DC motor (θ, ω), τ = 0.0248 s, K = 1.53', '[0 1; 0 -40.32]', '[0; 61.69]', '[1 0]', '0', '[0; 0]'],
-      ['Inverted pendulum (linearized)', '[0 1; 9.81 0]', '[0; 1]', '[1 0]', '0', '[0.1; 0]'],
-      ['Undamped oscillator', '[0 1; -4 0]', '[0; 1]', '[1 0]', '0', '[1; 0]']];
-    const exSel = el('select', { class: 'cs-select' }, [el('option', { value: '', text: 'Examples…' })].concat(EX.map((e, k) => el('option', { value: k, text: e[0] }))));
-    exSel.addEventListener('change', () => { const e = EX[+exSel.value]; if (e) { [A.value, B.value, Cm.value, D.value, X0.value] = e.slice(1); run(); } exSel.value = ''; });
-    [A, B, Cm, D, X0].forEach(t => t.addEventListener('input', debounce(run, 400)));
-    sel.addEventListener('change', run);
-    tIn.addEventListener('change', run);
-    const row = (l, t) => el('label', { class: 'an-matrow' }, [el('span', { class: 'cs-lhs', text: l }), t]);
-    const panel = el('aside', { class: 'cs-panel an-panel' }, [
-      el('section', { class: 'cs-sec' }, [el('h2', { text: 'State-space model' }),
-        el('p', { class: 'cs-note', text: 'ẋ = A x + B u,  y = C x + D u  (single input, single output). MATLAB syntax: [0 1; -2 -3].' }),
-        row('A =', A), row('B =', B), row('C =', Cm), row('D =', D), row('x(0) =', X0), exSel, err, facts, toOL]),
-      el('section', { class: 'cs-sec' }, [el('h2', { text: 'Response' }), sel,
-        el('div', { class: 'an-params' }, [el('label', {}, ['ω (rad/s) ', wIn]), el('label', {}, ['Final time (s) ', tIn])])]),
-    ]);
-    root.append(el('div', { class: 'an-grid' }, [panel, el('div', { class: 'an-figs' }, [pz.root, fx.root, fy.root])]));
-    let tfStr = null;
-    toOL.addEventListener('click', () => { if (tfStr) toOpenLoop(tfStr); });
-    function run() {
-      let sys;
-      try {
-        const a = M.parseMatrix(A.value), b = M.parseMatrix(B.value), c = M.parseMatrix(Cm.value), d = M.parseMatrix(D.value);
-        let x0 = M.parseMatrix(X0.value || '0');
-        const n = a.length;
-        if (!n || a.some(r => r.length !== n)) throw new Error('A must be square.');
-        if (b.length !== n || b[0].length !== 1) throw new Error(`B must be ${n} × 1.`);
-        if (c.length !== 1 || c[0].length !== n) throw new Error(`C must be 1 × ${n}.`);
-        if (d.length !== 1 || d[0].length !== 1) throw new Error('D must be a number.');
-        if (x0.length === 1 && x0[0].length === n) x0 = x0[0].map(v => [v]);
-        if (x0.length === 1 && x0[0].length === 1 && n > 1 && x0[0][0] === 0) x0 = Array.from({ length: n }, () => [0]);
-        if (x0.length !== n) throw new Error(`x(0) must have ${n} entries.`);
-        sys = { A: a, B: b, C: c, D: d[0][0], x0: x0.map(r => r[0]) };
-        err.hidden = true;
-      } catch (e) { err.textContent = e.message; err.hidden = false; return; }
-      const n = sys.A.length;
-      const ev = M.eig(sys.A);
-      const G = M.ss2tf(sys.A, sys.B, sys.C, sys.D);
-      // controllability / observability
-      const Ctrb = [], Obsv = [];
-      let v = sys.B.map(r => r[0]), w = sys.C[0].slice();
-      for (let k = 0; k < n; k++) {
-        Ctrb.push(v); Obsv.push(w);
-        v = sys.A.map(r => r.reduce((s, x, j) => s + x * v[j], 0));
-        w = sys.A[0].map((_, j) => w.reduce((s, x, i) => s + x * sys.A[i][j], 0));
-      }
-      const rc = M.rank(Ctrb), ro = M.rank(Obsv);
-      const polyS = p => '(' + M.strip(p).map(x => String(+x.toPrecision(12))).map((c, k, arr) => { const e = arr.length - 1 - k; return (k && +c >= 0 ? '+' : '') + c + (e ? '*s' + (e > 1 ? '^' + e : '') : ''); }).join('') + ')';
-      tfStr = polyS(G.num) + '/' + polyS(G.den);
-      facts.replaceChildren(
-        el('div', { class: 'cs-tf' }, [el('span', { class: 'cs-lhs', text: 'G(s) = C(sI−A)⁻¹B + D =' }), fracEl(G.num, G.den)]),
-        el('dl', { class: 'an-dl' }, [
-          el('dt', { text: 'Eigenvalues' }), el('dd', {}, [badge(ev), ' ' + rootsList(ev)]),
-          el('dt', { text: 'det(sI − A)' }), el('dd', { text: M.polyString(M.charPoly(sys.A)) }),
-          el('dt', { text: 'Controllable' }), el('dd', { text: rc === n ? `yes (rank [B AB …] = ${rc})` : `no (rank ${rc} < ${n})` }),
-          el('dt', { text: 'Observable' }), el('dd', { text: ro === n ? `yes (rank [C; CA; …] = ${ro})` : `no (rank ${ro} < ${n})` }),
-        ]));
-      pz.spec.set({ poles: ev, zeros: M.isZeroPoly(G.num) ? [] : M.roots(G.num), title: 'Eigenvalues of A (×) and zeros of G(s) (○)' });
-      pz.render();
-      const kind = sel.value, wv = Math.max(1e-9, readNum(wIn.value, 1));
-      const Tf = readNum(tIn.value, 0) > 0 ? readNum(tIn.value, 0) : M.autoHorizon(ev, kind === 'sin' ? wv : 0);
-      tIn.placeholder = 'auto ' + fmt(Tf);
-      const t = M.timeGrid(Tf);
-      const u = kind === 'none' || kind === 'impulse' ? null : t.map(x => (kind === 'step' ? 1 : kind === 'ramp' ? x : Math.sin(wv * x)));
-      const r = M.simulateSS(sys, t, u, sys.x0, kind === 'impulse' ? 'impulse' : 'foh');
-      const cols = ['c1', 'c2', 'c3', 'c4', 'c6', 'c5'];
-      fx.spec.set({ series: r.X.map((x, i) => ({ t, y: x, color: cols[i % cols.length], label: `x${i + 1}(t)` })), ylabel: 'x(t)', title: 'States x(t)' });
-      fy.spec.set({ series: (u ? [{ t, y: u, color: 'c3', label: 'u(t)', dash: [6, 4], width: 1.5 }] : []).concat([{ t, y: r.Y, color: 'c1', label: 'y(t)' }]), ylabel: 'y(t)', title: 'Output y(t)' });
-      fx.render(); fy.render();
-    }
-    return { start: run };
-  }
-
   // -------------------------------------------------------------------- shell
   function start() {
     const app = document.getElementById('app');
@@ -664,7 +577,7 @@ ${s.join('\n')}</svg>`;
     const ol = openLoop(olRoot);
     const toOpenLoop = str => { top.pick('lap'); sub.pick('ol'); ol.setG(str); window.scrollTo({ top: 0, behavior: 'smooth' }); };
     const cl = closedLoop(clRoot, toOpenLoop);
-    const ss = stateSpace(ssRoot, toOpenLoop);
+    const ss = window.LabSSPage.mount(ssRoot, toOpenLoop);
     function setHash(id) { history.replaceState(null, '', location.pathname + location.search + '#' + id); }
     function relayout(r) { r.querySelectorAll('canvas').forEach(() => {}); }
     // ?G=... presets the open-loop transfer function
@@ -674,5 +587,6 @@ ${s.join('\n')}</svg>`;
     if (h === 'ss') top.pick('ss'); else { top.pick('lap'); sub.pick(h === 'cl' ? 'cl' : 'ol'); }
     window.LabApp = { ol, cl, ss, top, sub };
   }
+  window.LabUI = { el, debounce, fracEl, rootsList, badge, check, numInput, readNum, tfField };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
 })();

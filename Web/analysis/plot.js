@@ -258,7 +258,7 @@
     const head = `%!PS-Adobe-3.0 EPSF-3.0
 %%BoundingBox: 0 0 ${Math.ceil(W)} ${Math.ceil(H)}
 %%HiResBoundingBox: 0 0 ${W} ${H}
-%%Creator: ME3600 control analysis tool
+%%Creator: ControlScope
 %%EndComments
 /reencode { findfont dup length dict begin { 1 index /FID ne { def } { pop pop } ifelse } forall /Encoding ISOLatin1Encoding def currentdict end definefont pop } bind def
 /FH /Helvetica reencode
