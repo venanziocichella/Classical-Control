@@ -231,7 +231,11 @@ def home():
              '<a class="cs-btn" href="derivations.html">Open the derivations</a></li>\n'
              '      <li class="hm-card"><h3>Figure scripts</h3>'
              '<p class="ix-lead">The MATLAB code that draws every plot in the notes.</p>'
-             '<a class="cs-btn" href="figures.html">Open the figure scripts</a></li>\n    </ul>\n  </section>')
+             '<a class="cs-btn" href="figures.html">Open the figure scripts</a></li>\n'
+             '      <li class="hm-card"><h3>ControlScope</h3>'
+             '<p class="ix-lead">Type a transfer function: pole-zero map, root locus, Bode, Nyquist, margins and time responses, '
+             'open and closed loop; state-space models, controllability, pole placement, LQR, observers and Kalman filters. Runs in the browser.</p>'
+             '<a class="cs-btn cs-primary" href="Web/analysis/index.html">Open ControlScope</a></li>\n    </ul>\n  </section>')
     def hw(n):
         pdf = lambda name: f'<li><a href="Homework/{name}.pdf">{name}.pdf</a></li>'
         sol = pdf(f'HW{n}_Solution') if n <= HW_SOLUTIONS else '<li class="hm-later">Solution posted after the due date</li>'
