@@ -311,7 +311,7 @@
         let N = NaN;
         try { const x = M.solve(Acl, B); N = -1 / (Cm[0].reduce((s, c, i) => s + c * x[i][0], 0) + 0); } catch (e) { /* singular */ }
         const Gcl = M.ss2tf(Acl, B, Cm, sys.D);
-        facts.replaceChildren(...(noK ? [el('div', { class: 'cs-note', text: 'No state feedback K for this model (see the State feedback & LQR page), so this run is estimation only with u = 0.' })] : []), dl([
+        facts.replaceChildren(dl([
           ['K', matEl(K)],
           ['eig(A − BK)', [U.badge(evc), ' ' + U.rootsList(evc)]],
           ['Reference gain', Number.isFinite(N) ? `N = −1/(C(A − BK)⁻¹B) = ${fmt(N)} (unit DC gain from r to y)` : 'N undefined: C(A − BK)⁻¹B = 0 (zero at s = 0)'],
